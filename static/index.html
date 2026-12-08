@@ -59,11 +59,11 @@ const score=()=>Math.floor(dist)+coins*10;
 const BL=[];for(let x=0;x<W;x+=13)BL.push([x,(10+Math.random()*30)|0]);
 
 // ---------- SES: 4 bit (16 seviyeli) chiptune ----------
-let AC,mg,sg,bus,QC,NB,on=true,step=0,nxt=0,MV=.8,SV=.8,stg=false;
+let AC,mg,sg,bus,an,quiet=0,stall=0,lastT=-1,bad=0,dbg={rb:0},VER='S8',QC,NB,on=true,step=0,nxt=0,MV=.8,SV=.8,stg=false;
 try{const q=JSON.parse(localStorage.getItem('apaci-set'));if(q&&q.m>=0&&q.m<=1&&q.s>=0&&q.s<=1){MV=q.m;SV=q.s}}catch(e){}
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  QC=new Float32Array(257);for(let i=0;i<257;i++)QC[i]=Math.round(i/128*7.5)/7.5-1;
- mg=AC.createGain();mg.gain.value=MV*.25;sg=AC.createGain();sg.gain.value=SV*.25;mg.connect(AC.destination);sg.connect(AC.destination);
+ mg=AC.createGain();mg.gain.value=MV*.25;sg=AC.createGain();sg.gain.value=SV*.25;mg.connect(AC.destination);sg.connect(AC.destination);an=AC.createAnalyser();an.fftSize=256;mg.connect(an);sg.connect(an);
  AC.onstatechange=()=>{if(st==='play'&&!pz&&AC.state!=='running')AC.resume().catch(()=>{})};
  NB=AC.createBuffer(1,AC.sampleRate>>1,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.round((Math.random()*2-1)*7.5)/7.5}
 function tone(f,t0,d,ty,v,f2){const o=AC.createOscillator(),q=AC.createWaveShaper(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+d);q.curve=QC;o.connect(q);q.connect(g);g.connect(bus||mg);g.gain.setValueAtTime(v,t0);g.gain.linearRampToValueAtTime(0,t0+d);o.start(t0);o.stop(t0+d+.02)}
@@ -79,7 +79,18 @@ function loopBuf(i){if(MB[i])return MB[i];const m=MAPS[i],sr=22050,sd=60/m.bp/4,
  for(let s=0;s<32;s++){const t0=s*sd,ml=ML[s],b=BS[s%16];if(ml)add(t0,sd*1.6,hz(ml+m.tr),0,'sq',.5);if(b)add(t0,sd*1.8,hz(b+m.tr),0,'tri',.9);if(s%4===0)add(t0,.14,150,40,'tri',1);if(s%8===4)add(t0,.1,0,0,'n',.5);if(s%2===1)add(t0,.03,0,0,'n',.2)}
  for(let k=0;k<n;k++)d[k]=q(d[k]*.8);
  const bf=AC.createBuffer(1,n,sr);bf.getChannelData(0).set(d);return MB[i]=bf}
-function musicSync(){if(!AC)return;const want=on&&st==='play'&&!pz;
+// Kendini onarma: ses saati donarsa (cihaz/çıkış koptu), çıkış sessiz kalırsa ya da context kapanırsa sesi baştan kur
+function rebuild(){try{if(msrc)msrc.stop()}catch(e){}msrc=null;const o=AC;AC=null;mg=sg=an=null;for(const k in MB)delete MB[k];try{o.close()}catch(e){}audio();dbg.rb++;quiet=stall=0;lastT=-1}
+const fb=new Float32Array(128);
+function watch(){const want=on&&st==='play'&&!pz;
+ if(AC.state==='closed'){rebuild();return}
+ bad=want&&(AC.state!=='running'||!msrc)?bad+.15:0;
+ if(want&&AC.state==='running'){stall=AC.currentTime===lastT?stall+.15:0;lastT=AC.currentTime;
+  if(stall>1.2){rebuild();return}
+  if(msrc&&an&&MV>.05){an.getFloatTimeDomainData(fb);let m=0;for(let i=0;i<128;i++)m=Math.max(m,Math.abs(fb[i]));quiet=m<1e-6?quiet+.15:0;if(quiet>2){rebuild();return}}else quiet=0}
+ else{stall=0;quiet=0;lastT=-1}}
+function musicSync(){if(!AC)return;watch();if(!AC)return;musicSync0()}
+function musicSync0(){const want=on&&st==='play'&&!pz;
  if(want&&AC.state!=='running')AC.resume().catch(()=>{});
  if(!want||(msrc&&msrc.mp!==mp)){if(msrc){try{msrc.stop()}catch(e){}msrc=null}if(!want)return}
  if(!msrc){try{const b=AC.createBufferSource();b.buffer=loopBuf(mp);b.loop=true;b.connect(mg);b.mp=mp;b.onended=()=>{if(msrc===b)msrc=null};b.start();msrc=b}catch(e){}}
@@ -207,9 +218,9 @@ function draw(){const M=MAPS[mp];X.save();if(shake>0)X.translate(Math.round((Mat
   
   }
  if(pz&&st==='play'){R(20,52,120,108,12);R(22,54,116,104,0);T('DURAKLADI',80,58,4,8);[['DEVAM ET',76],['AYARLAR',96],['TEKRAR OYNA',116],['ÇIK',136]].forEach(([s,y])=>{R(28,y,104,16,4);R(29,y+1,102,14,0);T(s,80,y+4,4,8)})}
- if(stg){R(14,50,132,120,12);R(16,52,128,116,0);T('AYARLAR',80,57,4,8);
+ if(bad>.8&&st==='play'&&!pz)T('SES KOPTU: DOKUN',80,233,2,6);if(stg){R(14,50,132,120,12);R(16,52,128,116,0);T('AYARLAR',80,57,4,8);
   [['MÜZİK',MV,66],['OYUN SESİ',SV,100]].forEach(([n,v,y])=>{T(n+' %'+Math.round(v*100),80,y,12,8);R(24,y+12,112,8,15);R(24,y+12,112*v,8,4);R(24+112*v-2,y+10,4,12,12)});
-  R(40,140,80,16,4);R(41,141,78,14,0);T('KAPAT',80,144,4,8)}
+  R(40,140,80,16,4);R(41,141,78,14,0);T('KAPAT',80,144,4,8);T((AC?AC.state:'ses yok')+' M'+(msrc?1:0)+' R'+dbg.rb+' '+VER,80,124,13,6)}
  X.restore()}
 
 // ---------- KONTROLLER ----------
