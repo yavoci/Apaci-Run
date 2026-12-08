@@ -72,13 +72,19 @@ const hz=m=>440*2**((m-69)/12);
 // Hicaz dizisi (Re): D Eb F# G A Bb C D
 const ML=[74,0,72,74,0,70,69,0,70,0,72,70,69,0,67,0,66,0,67,69,0,67,66,63,62,0,63,66,0,63,62,0];
 const BS=[38,0,38,0,38,0,38,50,38,0,38,0,39,0,45,0];
-function play(i,t0,sd){const m=ML[i%32],b=BS[i%16];
- if(m)tone(hz(m+MAPS[mp].tr),t0,sd*1.6,'square',.5);
- if(b)tone(hz(b+MAPS[mp].tr),t0,sd*1.8,'triangle',.9);
- if(i%4===0)tone(150,t0,.14,'triangle',1,40);
- if(i%8===4)nz(t0,.1,.5);
- if(i%2===1)nz(t0,.03,.2)}
-setInterval(()=>{if(!AC||!on||st!=='play'||pz)return;if(AC.state!=='running'){AC.resume().catch(()=>{});return}const sd=60/(MAPS[mp].bp+(spd-.55)*40)/4;if(nxt<AC.currentTime)nxt=AC.currentTime+.05;while(nxt<AC.currentTime+.3){play(step,nxt,sd);nxt+=sd;step++}},40);
+// Müzik: tek parça 4-bit döngü (ses iş parçacığında kendi kendine döner), 150 ms'de bir kontrol edilip kopmuşsa yeniden başlatılır
+const MB={};let msrc=null;
+function loopBuf(i){if(MB[i])return MB[i];const m=MAPS[i],sr=22050,sd=60/m.bp/4,n=Math.round(sd*32*sr),d=new Float32Array(n),q=x=>Math.round(Math.max(-1,Math.min(1,x))*7.5)/7.5;
+ const add=(t0,len,f,f2,ty,v)=>{const a=Math.round(t0*sr),L=Math.round(len*sr);let ph=0;for(let k=0;k<L;k++){const u=k/L;ph+=(f2?f*Math.pow(f2/f,u):f)/sr;const p=ph%1,w=ty==='sq'?(p<.5?1:-1):ty==='tri'?(p<.5?4*p-1:3-4*p):Math.random()*2-1;d[(a+k)%n]+=q(w)*v*(1-u)}};
+ for(let s=0;s<32;s++){const t0=s*sd,ml=ML[s],b=BS[s%16];if(ml)add(t0,sd*1.6,hz(ml+m.tr),0,'sq',.5);if(b)add(t0,sd*1.8,hz(b+m.tr),0,'tri',.9);if(s%4===0)add(t0,.14,150,40,'tri',1);if(s%8===4)add(t0,.1,0,0,'n',.5);if(s%2===1)add(t0,.03,0,0,'n',.2)}
+ for(let k=0;k<n;k++)d[k]=q(d[k]*.8);
+ const bf=AC.createBuffer(1,n,sr);bf.getChannelData(0).set(d);return MB[i]=bf}
+function musicSync(){if(!AC)return;const want=on&&st==='play'&&!pz;
+ if(want&&AC.state!=='running')AC.resume().catch(()=>{});
+ if(!want||(msrc&&msrc.mp!==mp)){if(msrc){try{msrc.stop()}catch(e){}msrc=null}if(!want)return}
+ if(!msrc){try{const b=AC.createBufferSource();b.buffer=loopBuf(mp);b.loop=true;b.connect(mg);b.mp=mp;b.onended=()=>{if(msrc===b)msrc=null};b.start();msrc=b}catch(e){}}
+ if(msrc)try{msrc.playbackRate.value=1+Math.max(0,spd-.55)*.1}catch(e){}}
+setInterval(musicSync,150);
 function sfx(k){if(!AC||!on)return;bus=sg;try{sfx2(k)}finally{bus=null}}
 function sfx2(k){const n=AC.currentTime;
  if(k==='c'){tone(988,n,.06,'square',.5);tone(1319,n+.06,.1,'square',.5)}
@@ -86,7 +92,7 @@ function sfx2(k){const n=AC.currentTime;
  else if(k==='h'){nz(n,.25,.9);tone(120,n,.25,'triangle',1,40)}}
 
 // ---------- OYUN ----------
-function start(){audio();st='play';dist=0;spd=.55;coins=0;lane=px=ax=0;jy=jv=sl=0;near=0;inv=0;ob=[];cn=[];sp=.4;said='';saidT=-2;ev=6;storm=0;stun=0;bs=null;kh=3;d0=0;pz=false;deer=0;if(md==='l'){lvl=LV[mp];if(lvl>=TOT[mp])initB()}if(AC){AC.resume();nxt=AC.currentTime+.08;step=0}}
+function start(){audio();st='play';dist=0;spd=.55;coins=0;lane=px=ax=0;jy=jv=sl=0;near=0;inv=0;ob=[];cn=[];sp=.4;said='';saidT=-2;ev=6;storm=0;stun=0;bs=null;kh=3;d0=0;pz=false;deer=0;if(md==='l'){lvl=LV[mp];if(lvl>=TOT[mp])initB()}if(AC){AC.resume();musicSync()}}
 function over(m){st='over';msg=m||'YAKALANDIN!';ovAt=t;shake=.4;sfx('h');const s=score();if(md==='e'&&s>HI[mp]){HI[mp]=s;try{localStorage.setItem(K(mp),s)}catch(e){}}}
 function hitP(k){if(bs){kh--;inv=1.2;shake=.3;sfx('h');if(kh<=0)over('YENİLDİN!');return}if(near>.5){over(k==='fall'?'DÜŞTÜN!':'');return}near=1;inv=1.2;shake=.3;sfx('h');said=k==='fall'?'YERE DÜŞTÜN!':k==='vine'?'SARMAŞIK!':MAPS[mp].dev?'YAKALADIM!':MAPS[mp].xm?'HO HO HO!':'YAKALIYORUM!';saidT=1.5;if(k==='fall'){stun=.9;sK=.25;inv=2.1}else if(k==='vine'){stun=2;sK=0;inv=3.2}}
 function spawn(){const r=Math.random();
@@ -269,4 +275,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(st==='p
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body></html>
+
 
