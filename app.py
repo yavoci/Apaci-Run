@@ -1,11 +1,15 @@
-import hashlib, hmac, json, os, re, secrets, sqlite3, time, urllib.request
+import hashlib, hmac, json, math, os, re, secrets, sqlite3, time, urllib.request
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
+
+DEFAULT_APPS_SCRIPT_URL = (
+    "https://script.google.com/macros/s/AKfycbwqIhFsxMfSmU9S_ASFFAT96Tl7LldpF9Ra-6VggZ48SQOCNa_B7NCPi5uf-kst2WbI/exec"
+)
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config.update(
-    SECRET_KEY=os.environ["SECRET_KEY"],
+    SECRET_KEY=os.environ.get("SECRET_KEY", "dev-secret-key-degistir"),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("INSECURE_DEV") != "1",
@@ -18,6 +22,7 @@ SCHEMA = [
     "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT, data TEXT, updated DOUBLE PRECISION)",
     "CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY, h TEXT, exp DOUBLE PRECISION, tries INTEGER,"
     " sent DOUBLE PRECISION, hstart DOUBLE PRECISION, hcount INTEGER)",
+    "CREATE TABLE IF NOT EXISTS names(lc TEXT PRIMARY KEY, uid TEXT UNIQUE NOT NULL, name TEXT NOT NULL, changed DOUBLE PRECISION)",
 ]
 _ready = False
 
@@ -58,7 +63,8 @@ def hash_code(email, code):
 
 def send_mail(to, code):
     """Kodu Google Apps Script üzerinden Gmail ile gönderir (HTTPS, Render ücretsiz planda çalışır)."""
-    url, secret = os.environ.get("APPS_SCRIPT_URL"), os.environ.get("APPS_SCRIPT_SECRET")
+    url = os.environ.get("APPS_SCRIPT_URL") or DEFAULT_APPS_SCRIPT_URL
+    secret = os.environ.get("APPS_SCRIPT_SECRET")
     if url and secret:
         req = urllib.request.Request(
             url,
@@ -133,6 +139,64 @@ def verify():
     return jsonify(ok=True, user=name)
 
 
+# ---------- Kullanıcı adı ----------
+NAME_RE = re.compile(r"^[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]{3,16}$")
+TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")  # Çağrı = Cagri: benzersizlikte aynı sayılır (taklit önleme)
+LEET = str.maketrans("013457", "oieast")
+RESERVED = {"admin", "yonetici", "moderator", "destek", "sistem", "support", "apaci", "apacirun", "noelbaba", "sahip"}
+BAD_EXACT = {"amk", "aq", "sik", "got", "pic", "oc"}  # kısa küfürler sadece tam eşleşmede engellenir
+BAD_PART = ("orospu", "yarrak", "pezevenk", "amcik", "gavat", "ibne", "sikeyim", "sikik")  # başlangıç listesi, genişletebilirsin
+NAME_COOLDOWN = 30 * 86400  # ad en fazla 30 günde bir değiştirilebilir
+NAME_HITS = {}
+
+
+def check_name(n):
+    """(küçük_harf_anahtar, hata) döner."""
+    if not NAME_RE.match(n) or not any(c.isalpha() for c in n):
+        return None, "Ad 3-16 karakter olmalı: harf, rakam ve _ kullan (en az 1 harf)."
+    lc = n.translate(TR).lower()
+    flat = lc.replace("_", "").translate(LEET)
+    if lc.replace("_", "") in RESERVED or flat in RESERVED:
+        return None, "Bu ad kullanılamaz."
+    if flat in BAD_EXACT or any(b in flat for b in BAD_PART):
+        return None, "Bu ad uygun değil."
+    return lc, None
+
+
+@app.post("/api/username")
+def set_username():
+    uid = session.get("uid")
+    if not uid:
+        return jsonify(error="Önce giriş yap."), 401
+    now, ip = time.time(), request.remote_addr
+    hits = [t for t in NAME_HITS.get(ip, []) if now - t < 3600]
+    if len(hits) >= 40:
+        return jsonify(error="Çok fazla deneme. Biraz sonra tekrar dene."), 429
+    NAME_HITS[ip] = hits + [now]
+    name = str((request.get_json(silent=True) or {}).get("name", "")).strip()
+    lc, err = check_name(name)
+    if err:
+        return jsonify(error=err), 400
+    cur = run("SELECT lc,name,changed FROM names WHERE uid=%s", (uid,), one=True)
+    try:
+        if not cur:
+            run("INSERT INTO names(lc,uid,name,changed) VALUES(%s,%s,%s,%s)", (lc, uid, name, now))
+        elif cur[0] == lc:  # sadece büyük/küçük harf düzeltmesi: serbest
+            run("UPDATE names SET name=%s WHERE uid=%s", (name, uid))
+        else:
+            left = cur[2] + NAME_COOLDOWN - now
+            if left > 0:
+                return jsonify(error="Adını %d gün sonra değiştirebilirsin." % math.ceil(left / 86400)), 429
+            run("UPDATE names SET lc=%s,name=%s,changed=%s WHERE uid=%s", (lc, name, now, uid))
+    except Exception:
+        taken = run("SELECT uid FROM names WHERE lc=%s", (lc,), one=True)
+        if taken and taken[0] != uid:
+            return jsonify(error="Bu ad alınmış, başka bir ad dene."), 409
+        app.logger.exception("kullanici adi kaydedilemedi")
+        return jsonify(error="Kaydedilemedi, tekrar dene."), 500
+    return jsonify(ok=True, uname=name)
+
+
 # ---------- İlerleme kaydı ----------
 KC = set(range(16))  # 16 renklik palet (4 bit); premium renkler kasadan açılır
 PREMIUM = {0, 1, 5, 7, 11, 13, 14, 15, 99}  # 99 = Noel Baba kostümü (dükkan)
@@ -177,7 +241,7 @@ def clean(d):
         ac = int(d["ac"])
         if min(len(lv), len(dn), len(hi)) < 6 or len(ot) != 3:
             return None
-        if not set(ot) <= KC or not 0 <= ac <= 5:
+        if not set(ot) <= KC or not 0 <= ac <= 6:
             return None
         return norm({**d, "LV": lv, "DN": dn, "HI": hi, "OT": ot, "ac": ac})
     except Exception:
@@ -228,7 +292,8 @@ def me():
         return jsonify(user=None)
     row = run("SELECT data FROM users WHERE id=%s", (uid,), one=True)
     prog = json.loads(row[0]) if row and row[0] else None
-    return jsonify(user=session.get("name"), progress=prog)
+    nrow = run("SELECT name FROM names WHERE uid=%s", (uid,), one=True)
+    return jsonify(user=session.get("name"), uname=nrow[0] if nrow else None, progress=prog)
 
 
 @app.post("/api/progress")
@@ -252,4 +317,5 @@ def save():
 
 if __name__ == "__main__":
     app.run(debug=os.environ.get("INSECURE_DEV") == "1")
+
  
