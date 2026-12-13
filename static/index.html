@@ -10,7 +10,7 @@
 :root[data-theme="dark"]{--bg:#1a1c2c;--fg:#f4f4f4;--bt:#566c86}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:10px "Press Start 2P",monospace;overflow:hidden;-webkit-user-select:none;user-select:none}
-canvas{image-rendering:pixelated;width:min(100%,calc((100dvh - 64px) * .6667));aspect-ratio:2/3;touch-action:none;display:block}
+canvas{image-rendering:pixelated;width:min(100%,calc((100dvh - 4px) * .6667));aspect-ratio:2/3;touch-action:none;display:block}
 button{font:inherit;color:var(--fg);background:transparent;border:2px solid var(--bt);padding:6px 10px;cursor:pointer}
 .r{display:flex;gap:8px}
 dialog{background:var(--bg);color:var(--fg);border:2px solid var(--bt);font:inherit;line-height:2;text-align:center}
@@ -19,11 +19,10 @@ dialog p{margin:6px 0}
 .h{font-size:8px;opacity:.7}
 </style></head><body>
 <canvas id="g" width="160" height="240"></canvas>
-<button id="a">GİRİŞ YAP</button>
 <dialog id="d">
 <div id="lg"><p>E-postanı yaz, sana 9 haneli kod gönderelim.</p><p><input id="em" type="email" placeholder="e-posta" autocomplete="email"></p><p id="cr" hidden><input id="cd" inputmode="numeric" maxlength="9" placeholder="9 haneli kod" autocomplete="one-time-code"></p><p><button id="go">KOD GÖNDER</button> <button id="x">KAPAT</button></p></div>
 <div id="us" hidden><p id="ut">Bir kullanıcı adı seç</p><p><input id="un" maxlength="16" placeholder="kullanıcı adı" autocomplete="off" autocapitalize="off" spellcheck="false"></p><p class="h">3-16 karakter: harf, rakam, _</p><p><button id="ug">KAYDET</button> <button id="ux" hidden>VAZGEÇ</button></p></div>
-<div id="as" hidden><p id="an"></p><p><button id="ac">ADI DEĞİŞTİR</button> <button id="lo">ÇIKIŞ YAP</button></p><p><button id="ax">KAPAT</button></p></div>
+<div id="dl" hidden><p>Hesabın, kullanıcı adın ve tüm ilerlemen kalıcı olarak silinir. Bu cihazdaki kayıt da silinir.</p><p>Onaylamak için <b>SİL</b> yaz:</p><p><input id="dc" autocomplete="off" autocapitalize="characters" spellcheck="false"></p><p><button id="dg">HESABI SİL</button> <button id="dx">VAZGEÇ</button></p></div>
 <p id="ms"></p></dialog>
 <script>
 const C=document.getElementById('g'),X=C.getContext('2d');
@@ -45,7 +44,7 @@ const MAPS=[
  {n:'YILBAŞI',d:'NOEL BABA + GEYİK',sky:[[0,0],[16,8],[34,9],[50,10]],sun:12,sk:'t',bc:6,rd:15,s1:12,s2:13,ed:2,ln:4,tr:7,bp:160,xm:1,ks:['bar','sign','gift','tree']}
 ];
 const TOT=[150,120,95,100,120,150],ORD=[0,5,1,4,3,2],PRE={5:0,1:5,4:1,3:4,2:3};
-let GOLD=0,BT=0,OW=[],V=0,xp2=false,ebt=0,dirtyE=false,gift=null,rw=null,deer=0,pz=false,md='e',lvl=1,d0=0,bs=null,kh=3,gc=0,sh=0,shc=0,LV=MAPS.map(()=>1),DN=MAPS.map(()=>0);
+let user=null,uname='',ui=null,stab=0,GOLD=0,BT=0,OW=[],V=0,xp2=false,ebt=0,dirtyE=false,gift=null,rw=null,deer=0,pz=false,md='e',lvl=1,d0=0,bs=null,kh=3,gc=0,sh=0,shc=0,LV=MAPS.map(()=>1),DN=MAPS.map(()=>0);
 try{const q=JSON.parse(localStorage.getItem('apaci-prog'));if(q){LV=q.LV;DN=q.DN}}catch(e){}
 const sv=()=>{try{localStorage.setItem('apaci-prog',JSON.stringify({LV,DN}))}catch(e){}};
 const unl=i=>i===0||!!DN[PRE[i]];
@@ -252,9 +251,14 @@ function draw(){const M=MAPS[mp];X.save();if(shake>0)X.translate(Math.round((Mat
   
   }
  if(pz&&st==='play'){R(20,52,120,108,12);R(22,54,116,104,0);T('DURAKLADI',80,58,4,8);[['DEVAM ET',76],['AYARLAR',96],['TEKRAR OYNA',116],['ÇIK',136]].forEach(([s,y])=>{R(28,y,104,16,4);R(29,y+1,102,14,0);T(s,80,y+4,4,8)})}
- if(bad>.8&&st==='play'&&!pz)T('SES KOPTU: DOKUN',80,233,2,6);if(stg){R(14,50,132,120,12);R(16,52,128,116,0);T('AYARLAR',80,57,4,8);
-  [['MÜZİK',MV,66],['OYUN SESİ',SV,100]].forEach(([n,v,y])=>{T(n+' %'+Math.round(v*100),80,y,12,8);R(24,y+12,112,8,15);R(24,y+12,112*v,8,4);R(24+112*v-2,y+10,4,12,12)});
-  R(40,140,80,16,4);R(41,141,78,14,0);T('KAPAT',80,144,4,8);T((AC?AC.state:'ses yok')+' M'+(msrc?1:0)+' R'+dbg.rb+' '+VER,80,124,13,6)}
+ if(bad>.8&&st==='play'&&!pz)T('SES KOPTU: DOKUN',80,233,2,6);if(stg){R(10,36,140,150,12);R(12,38,136,146,0);T('AYARLAR',80,42,4,8);
+  ['SES','SOSYAL'].forEach((n,i)=>{const x=14+i*68,on=stab===i;R(x,54,64,14,on?4:14);R(x+1,55,62,12,on?4:0);T(n,x+32,58,on?0:13,7)});
+  if(stab===0){[['MÜZİK',MV,80],['OYUN SESİ',SV,114]].forEach(([n,v,y])=>{T(n+' %'+Math.round(v*100),80,y,12,8);R(24,y+12,112,8,15);R(24,y+12,112*v,8,4);R(24+112*v-2,y+10,4,12,12)});
+   T((AC?AC.state:'ses yok')+' M'+(msrc?1:0)+' R'+dbg.rb+' '+VER,80,148,13,6)}
+  else if(!ui){T('ÇEVRİMDIŞI SÜRÜM',80,88,12,8);T('HESAP YOK',80,102,13,6)}
+  else if(!user){T('GİRİŞ YAPILMADI',80,84,12,8);T('İLERLEMEN KAYBOLMASIN',80,98,13,6);sb_(112,'GİRİŞ YAP',4)}
+  else{T('KULLANICI ADI',80,76,13,6);T(uname||'-',80,86,4,8);sb_(102,'ADI DEĞİŞTİR',4);sb_(120,'ÇIKIŞ YAP',12);sb_(138,'HESABI SİL',2)}
+  R(40,164,80,16,4);R(41,165,78,14,0);T('KAPAT',80,168,4,8)}
  X.restore()}
 
 // ---------- KONTROLLER ----------
@@ -264,17 +268,23 @@ const jmp=()=>{if(pz)return;if(bs&&st==='play'){MAPS[mp].dev?shield():fire();ret
 const dwn=()=>{if(st==='play'&&!pz&&stun<=0){sl=.6;if(jy>0)jv=-320}};
 
 
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(st==='shop'){if(k==='escape'||k==='enter'){if(rw)rw=null;else st='menu'}return}if(stg){if(k==='escape'||k==='enter')stg=false;return}if(st==='dress'){if(k==='escape'||k==='enter')st='menu';return}if(st==='play'&&(k==='p'||k==='escape')){pz=!pz;e.preventDefault();return}if(pz&&k!=='m'){if(k==='enter')pz=false;return}
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(st==='shop'){if(k==='escape'||k==='enter'){if(rw)rw=null;else st='menu'}return}if(stg){if(k==='escape'||k==='enter')stg=false;return}if(st==='dress'){if(k==='escape'||k==='enter')st='menu';return}if(st==='play'&&(k==='p'||k==='escape')){pz=!pz;e.preventDefault();return}if(pz&&k!=='m'){if(k==='enter')pz=false;return}
  if(st==='menu'){if(k==='arrowup'||k==='arrowdown'){const L=RL(),r=L.indexOf(mp);mp=L[(r+(k==='arrowup'?L.length-1:1))%L.length]}else if(k==='arrowleft'||k==='arrowright'||k==='l'){md=md==='e'?'l':'e';if(md==='l'&&mp===6)mp=0}else if(k==='c')st='dress';else if(k==='d')st='shop';else if(k>='1'&&k<='7'){const i=RL()[+k-1];if(i!==undefined&&(md==='e'||unl(i))){mp=i;start()}}}else if(st==='over'&&(k==='h'||k==='escape')&&t-ovAt>.7)st='menu';
  if(k==='arrowleft'||k==='a')mv(-1);else if(k==='arrowright'||k==='d')mv(1);
  else if(k==='arrowup'||k==='w'||k===' ')jmp();else if(k==='arrowdown'||k==='s')dwn();
  if(k===' '||k==='enter')act();if(k.startsWith('arrow')||k===' ')e.preventDefault()});
+const sb_=(y,t,c)=>{R(30,y,100,14,c);R(31,y+1,98,12,0);T(t,80,y+3,c,7)};
 function setUI(e,dn){const r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H,v=Math.max(0,Math.min(1,(x-24)/112));
  if(dn){audio();if(AC&&AC.state!=='running')AC.resume().catch(()=>{})}
- if(y>=70&&y<94){MV=v;if(mg)mg.gain.value=MV*.25}
- else if(y>=104&&y<128){SV=v;if(sg)sg.gain.value=SV*.25;if(dn)sfx('c')}
- else if(dn&&y>=136&&y<160)stg=false;
- try{localStorage.setItem('apaci-set',JSON.stringify({m:MV,s:SV}))}catch(e){}}
+ if(dn&&y>=52&&y<70){stab=x<80?0:1;return}
+ if(dn&&y>=162&&y<184){stg=false;return}
+ if(stab===0){
+  if(y>=84&&y<108){MV=v;if(mg)mg.gain.value=MV*.25}
+  else if(y>=118&&y<142){SV=v;if(sg)sg.gain.value=SV*.25;if(dn)sfx('c')}
+  try{localStorage.setItem('apaci-set',JSON.stringify({m:MV,s:SV}))}catch(e){}
+ }else if(dn&&ui&&x>=30&&x<130){
+  if(!user){if(y>=112&&y<126)ui.login()}
+  else if(y>=102&&y<116)ui.rename();else if(y>=120&&y<134)ui.logout();else if(y>=138&&y<152)ui.del()}}
 let p0=null,mvd=false;
 C.addEventListener('pointerdown',e=>{if(stg){setUI(e,1);return}p0=[e.clientX,e.clientY];mvd=false});
 C.addEventListener('pointermove',e=>{if(stg){if(e.buttons)setUI(e,0);return}if(!p0)return;const dx=e.clientX-p0[0],dy=e.clientY-p0[1];
@@ -290,21 +300,20 @@ let last=0;
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;t+=dt;if(st==='play'){if(!pz)upd(dt)}else scroll+=.25*dt;draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 // ---------- HESAP + BULUT KAYDI ----------
-const BA=document.getElementById('a'),DL=document.getElementById('d');
-let user=null,pt=0;
+const DL=document.getElementById('d');
+let pt=0;
 const snap=()=>JSON.stringify({LV,DN,HI,OT,ac,SC,GOLD,BT:Math.floor(BT),OW,V});
 const post=()=>fetch('/api/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:snap()});
 function push(){if(!user)return;clearTimeout(pt);pt=setTimeout(()=>post().then(r=>r.json()).then(j=>{const p=j&&j.progress;if(p&&(p.V|0)>V){GOLD=p.GOLD|0;BT=+p.BT||0;OW=p.OW||[];V=p.V|0;_si.call(localStorage,'apaci-eco',ecoRaw())}}).catch(()=>{}),1500)}
 const _si=Storage.prototype.setItem;
 Storage.prototype.setItem=function(k,v){_si.call(this,k,v);if(String(k).startsWith('apaci'))push()};
-const show=k=>{['lg','us','as'].forEach(i=>{document.getElementById(i).hidden=i!==k})};let uname='';
-BA.onclick=()=>{if(user)document.getElementById('an').textContent='Kullanıcı adın: '+uname;show(user?'as':'lg');DL.showModal()};
+const show=k=>{['lg','us','dl'].forEach(i=>{document.getElementById(i).hidden=i!==k})};
 const logout=async()=>{
  try{await post()}catch(e){}
  Object.keys(localStorage).filter(k=>k.startsWith('apaci')).forEach(k=>localStorage.removeItem(k));location.href='/logout'};
 document.getElementById('x').onclick=()=>DL.close();
 (async()=>{try{const r=await(await fetch('/api/me')).json();if(!r.user)return;user=r.user;
- uname=r.uname||'';BA.textContent=uname?uname.slice(0,12).toUpperCase():'HESAP';const d=r.progress;
+ uname=r.uname||'';const d=r.progress;
  if(d){LV=LV.map((v,i)=>Math.max(v,d.LV[i]||1));DN=DN.map((v,i)=>v||d.DN[i]?1:0);d.HI.forEach((v,i)=>{HI[i]=Math.max(HI[i],v)});OT=d.OT;ac=d.ac;SC=d.SC|0;if((d.V|0)>V){GOLD=d.GOLD|0;BT=+d.BT||0;OW=d.OW||[];V=d.V|0}}
  sv();svd();_si.call(localStorage,'apaci-eco',ecoRaw());HI.forEach((v,i)=>_si.call(localStorage,K(i),HI[i]));push();if(!uname){show('us');DL.showModal()}}catch(e){}})();
 const EM=document.getElementById('em'),CD=document.getElementById('cd'),CR=document.getElementById('cr'),GO=document.getElementById('go'),MS=document.getElementById('ms');
@@ -321,17 +330,22 @@ const UN=document.getElementById('un'),UG=document.getElementById('ug'),UX=docum
 DL.oncancel=e=>{if(user&&!uname)e.preventDefault()};
 UG.onclick=async()=>{MS.textContent='';UG.disabled=true;
  try{const r=await jp('/api/username',{name:UN.value.trim()});
-  if(r.ok){uname=r.uname;BA.textContent=uname.slice(0,12).toUpperCase();DL.close()}else MS.textContent=r.error||'Hata oldu.'}
+  if(r.ok){uname=r.uname;DL.close()}else MS.textContent=r.error||'Hata oldu.'}
  catch(e){MS.textContent='Bağlantı hatası.'}
  UG.disabled=false};
-UX.onclick=()=>{MS.textContent='';show('as')};
-document.getElementById('ac').onclick=()=>{MS.textContent='';UN.value=uname;UX.hidden=false;document.getElementById('ut').textContent='Yeni kullanıcı adın';show('us')};
-document.getElementById('ax').onclick=()=>DL.close();
-document.getElementById('lo').onclick=logout;
+UX.onclick=()=>{MS.textContent='';DL.close()};
+ui={login:()=>{MS.textContent='';show('lg');DL.showModal()},rename:()=>{MS.textContent='';UN.value=uname;UX.hidden=false;document.getElementById('ut').textContent='Yeni kullanıcı adın';show('us');DL.showModal()},del:()=>{MS.textContent='';DC.value='';show('dl');DL.showModal()},logout};
+const DC=document.getElementById('dc');document.getElementById('dx').onclick=()=>DL.close();
+document.getElementById('dg').onclick=async()=>{MS.textContent='';const w=DC.value.trim().toLocaleUpperCase('tr');
+ if(w!=='SİL'&&w!=='SIL'){MS.textContent='Onaylamak için SİL yaz.';return}
+ try{const r=await jp('/api/delete_account',{confirm:true});
+  if(r.ok){Object.keys(localStorage).filter(k=>k.startsWith('apaci')).forEach(k=>localStorage.removeItem(k));location.href='/'}else MS.textContent=r.error||'Silinemedi.'}
+ catch(e){MS.textContent='Bağlantı hatası.'}};
 const wake=()=>{if(AC&&AC.state!=='running')AC.resume().catch(()=>{})};
 ['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,wake,{passive:true}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(st==='play')pz=true;if(dirtyE)saveE()}else wake()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body></html>
+
 
