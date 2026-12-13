@@ -2,14 +2,10 @@ import hashlib, hmac, json, math, os, re, secrets, sqlite3, time, urllib.request
 from flask import Flask, jsonify, redirect, request, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-DEFAULT_APPS_SCRIPT_URL = (
-    "https://script.google.com/macros/s/AKfycbwqIhFsxMfSmU9S_ASFFAT96Tl7LldpF9Ra-6VggZ48SQOCNa_B7NCPi5uf-kst2WbI/exec"
-)
-
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config.update(
-    SECRET_KEY=os.environ.get("SECRET_KEY", "dev-secret-key-degistir"),
+    SECRET_KEY=os.environ["SECRET_KEY"],
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("INSECURE_DEV") != "1",
@@ -53,6 +49,9 @@ def run(sql, args=(), one=False):
 
 
 # ---------- E-posta ile giriş (9 haneli kod) ----------
+# Kod e-postalarını gönderen Google Apps Script web uygulaması (gizli değil; asıl koruma APPS_SCRIPT_SECRET).
+# İstersen Render'da APPS_SCRIPT_URL değişkeniyle değiştirebilirsin.
+APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqIhFsxMfSmU9S_ASFFAT96Tl7LldpF9Ra-6VggZ48SQOCNa_B7NCPi5uf-kst2WbI/exec"
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 IP_HITS = {}  # IP başına saatlik kod isteği sayacı (tek sunucu süreci için yeterli)
 
@@ -63,8 +62,7 @@ def hash_code(email, code):
 
 def send_mail(to, code):
     """Kodu Google Apps Script üzerinden Gmail ile gönderir (HTTPS, Render ücretsiz planda çalışır)."""
-    url = os.environ.get("APPS_SCRIPT_URL") or DEFAULT_APPS_SCRIPT_URL
-    secret = os.environ.get("APPS_SCRIPT_SECRET")
+    url, secret = os.environ.get("APPS_SCRIPT_URL", APPS_SCRIPT_URL), os.environ.get("APPS_SCRIPT_SECRET")
     if url and secret:
         req = urllib.request.Request(
             url,
@@ -197,6 +195,22 @@ def set_username():
     return jsonify(ok=True, uname=name)
 
 
+@app.post("/api/delete_account")
+def delete_account():
+    """Hesabı kalıcı sil: ilerleme, kullanıcı adı ve oturum. (Kod sınırı kayıtları, kötüye kullanımı önlemek için kalır.)"""
+    uid = session.get("uid")
+    if not uid:
+        return jsonify(error="Önce giriş yap."), 401
+    if not (request.get_json(silent=True) or {}).get("confirm"):
+        return jsonify(error="Onay gerekli."), 400
+    run("DELETE FROM users WHERE id=%s", (uid,))
+    run("DELETE FROM names WHERE uid=%s", (uid,))
+    if uid.startswith("email:"):
+        run("UPDATE codes SET exp=0 WHERE email=%s", (uid[6:],))
+    session.clear()
+    return jsonify(ok=True)
+
+
 # ---------- İlerleme kaydı ----------
 KC = set(range(16))  # 16 renklik palet (4 bit); premium renkler kasadan açılır
 PREMIUM = {0, 1, 5, 7, 11, 13, 14, 15, 99}  # 99 = Noel Baba kostümü (dükkan)
@@ -318,4 +332,3 @@ def save():
 if __name__ == "__main__":
     app.run(debug=os.environ.get("INSECURE_DEV") == "1")
 
- 
